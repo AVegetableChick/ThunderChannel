@@ -1,6 +1,11 @@
 # Changelog
 
-## [Unreleased] - Phase 0
+## [Unreleased]
+
+### Changed
+- 调整 `docs/TODO.md` 开发路线：由横向先搭齐全部空壳页面调整为按功能纵向闭环推进（Milestone 1 优先打通精简主框架 + ADB/Mock 连接与实时截图预览，随后依次推进素材匹配、副本挂机、广告奖励与打包发布）。
+
+## [Unreleased] - Phase 0 / Milestone 0
 
 ### Added
 - 初始化 Git 仓库与 `.gitignore`。
