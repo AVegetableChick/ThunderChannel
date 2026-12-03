@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "thunderchannel"
+version = "0.1.0"
+description = "Desktop automation assistant for Thunder Fighter mobile game on Android emulators."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "PySide6==6.12.1",
+    "opencv-python==5.1.0.95",
+    "numpy==2.4.6",
+    "pillow==13.0.0",
+    "PyYAML==6.0.4",
+    "pydantic==2.14.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "pyinstaller==6.22.3",
+]
+
+[tool.setuptools.packages.find]
+include = ["thunderchannel*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
