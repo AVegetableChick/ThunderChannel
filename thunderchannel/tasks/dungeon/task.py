@@ -524,12 +524,12 @@ class DungeonTask(BaseTask):
         )
         cx = width // 2
         if reveal_lower:
-            # Finger drags DOWN -> map scrolls down to reveal lower stage numbers
-            y1, y2 = int(0.32 * height), int(0.67 * height)
+            # Finger drags UP -> pushes map up to reveal lower stage numbers at the bottom
+            y1, y2 = int(0.67 * height), int(0.32 * height)
             dir_desc = "向下寻找低编号关卡"
         else:
-            # Finger drags UP -> map scrolls up to reveal higher stage numbers
-            y1, y2 = int(0.67 * height), int(0.32 * height)
+            # Finger drags DOWN -> pulls map down to reveal higher stage numbers at the top
+            y1, y2 = int(0.32 * height), int(0.67 * height)
             dir_desc = "向上寻找高编号关卡"
 
         if ctx.dry_run:

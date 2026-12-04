@@ -93,8 +93,8 @@ class DungeonPage(QWidget):
 
         scroll_row = QHBoxLayout()
         self.scroll_dir_combo = QComboBox()
-        self.scroll_dir_combo.addItem("优先向下找旧关（手指下滑，推荐）", "down_first")
-        self.scroll_dir_combo.addItem("优先向上找新关（手指上滑）", "up_first")
+        self.scroll_dir_combo.addItem("优先向下找旧关（手指上滑，推荐）", "down_first")
+        self.scroll_dir_combo.addItem("优先向上找新关（手指下滑）", "up_first")
         scroll_row.addWidget(self.scroll_dir_combo, 1)
 
         scroll_row.addWidget(QLabel("单向最大步数:"))

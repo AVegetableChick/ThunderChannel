@@ -19,6 +19,9 @@
 - 更新 `configs/screens.yaml` 接入 `common.stamina_purchase` 体力购买弹窗最高优先级识别规则。
 - 新增端到端状态机集成测试 `tests/integration/test_dungeon_task_flow.py`，覆盖星图滑动寻关、多局胜利防重复统计、体力不足停机、阵亡叉掉复活与连败停机、未知界面超时现场留存及 Dry Run / 手动停止。
 
+### Fixed
+- 修复星图滑动寻关的手指滑动方向与寻找高/低编号关卡方向相反的问题（向下找旧关对应手指上滑，向上找新关对应手指下滑）。
+
 ## [Unreleased] - Milestone 2
 
 ### Added

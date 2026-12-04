@@ -312,9 +312,9 @@ class _SimulatedGameDevice(DeviceClient):
     def swipe(self, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 300) -> None:
         del duration_ms
         self.swipes.append((x1, y1, x2, y2))
-        if self.state == "map_far_1" and y2 > y1:
+        if self.state == "map_far_1" and y2 < y1:
             self.state = "map_far_2"
-        elif self.state == "map_far_2" and y2 > y1:
+        elif self.state == "map_far_2" and y2 < y1:
             self.state = "map_53"
 
     def keyevent(self, keycode: str | int) -> None:
