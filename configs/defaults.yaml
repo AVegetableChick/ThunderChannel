@@ -9,6 +9,7 @@ app:
 device:
   adb_path: adb
   serial: null
+  manual_endpoint: ""
   screenshot_interval: 1.0
   reference_resolution: [720, 1280]
 

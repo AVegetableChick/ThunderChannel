@@ -2,9 +2,9 @@
 
 > 本项目采用**按功能纵向闭环**的推进方式（对应 `STARTUP.md` 各阶段能力，但优先打通真实可用链路，不提前堆砌无底层支撑的空页面）。
 
-## 已完成
+## 已完成 / 进行中
 
-### Milestone 0：工程初始化（对应 STARTUP Phase 0）
+### Milestone 0：工程初始化（对应 STARTUP Phase 0，已完成）
 - [x] 初始化 Git 仓库与远程仓库同步
 - [x] 建立基础项目目录结构
 - [x] 创建依赖配置（`pyproject.toml`、`requirements.txt`、`requirements-dev.txt`）
@@ -13,24 +13,26 @@
 - [x] 建立基础日志系统（`thunderchannel/core/logger.py`）
 - [x] 建立配置管理系统（`thunderchannel/core/config/`、`configs/defaults.yaml`）
 
+### Milestone 1：精简主框架 + 模拟器连接与画面预览（代码与单元测试已完成，待真机联调）
+> 目标：先让程序真正连上模拟器、看到实时画面、测通点击与滑动，不提前放置业务空页面。
+- [x] **设备通信层（`thunderchannel/core/device/`）**
+  - [x] 统一 `DeviceClient` 接口（枚举、连接/断开、分辨率、截图、点击、滑动、按键）
+  - [x] `ADBClient` 实现（绑定序列号、超时控制、内存读取 `exec-out screencap -p`、不强杀第三方 ADB 服务）
+  - [x] 自动探测本地 ADB（兼容 MuMu Player 12 / 雷电 / 夜神 / BlueStacks，不硬编码端口）
+  - [x] `MockDevice` 演示实现（无真机环境下模拟分辨率、截图画面与输入响应）
+- [x] **应用服务层（`thunderchannel/services/`）**
+  - [x] `DeviceService` 异步管理设备扫描、连接、定时截图拉取（`QThread`/Worker，不阻塞 UI 主线程）
+  - [x] `QtLogBridge` 线程安全实时日志桥接
+- [x] **精简 GUI 框架与页面**
+  - [x] 主窗口布局：顶部连接状态、左侧导航栏、中央功能区、右侧模拟器实时预览、底部实时日志面板
+  - [x] **模拟器连接页面**：自动扫描/手动 `IP:Port`/ADB 路径配置、连接/断开、分辨率显示、手动刷新截图、点击/滑动测试、Mock 模式切换
+  - [x] **运行日志页面**：Python `logging` 实时接入 UI、日志等级过滤、清空与导出
+  - [x] **全局设置页面**：主题（深/浅色）、日志等级、截图间隔、参考分辨率、配置导入/导出与恢复默认
+- [ ] **实机联调验证（未验证）**：启动本地 MuMu Player 12，验证真机扫描/连接、实时截图预览与点击/滑动控制。
+
 ---
 
 ## 规划路线（按功能闭环逐步交付）
-
-### Milestone 1：精简主框架 + 模拟器连接与画面预览（对应 Phase 1 基础外壳 + Phase 2）
-> 目标：先让程序真正连上模拟器、看到实时画面、测通点击与滑动，不提前放置业务空页面。
-- [ ] **设备通信层（`thunderchannel/core/device/`）**
-  - [ ] 统一 `DeviceClient` 接口（枚举、连接/断开、分辨率、截图、点击、滑动、按键）
-  - [ ] `ADBClient` 实现（绑定序列号、超时控制、内存读取 `exec-out screencap -p`、不强杀第三方 ADB 服务）
-  - [ ] 自动探测本地 ADB（兼容 MuMu Player 12 / 雷电 / 夜神 / BlueStacks，不硬编码端口）
-  - [ ] `MockDevice` 演示实现（无真机环境下模拟分辨率、截图画面与输入响应）
-- [ ] **应用服务层（`thunderchannel/services/`）**
-  - [ ] `DeviceService` 异步管理设备扫描、连接、定时截图拉取（`QThread`/Worker，不阻塞 UI 主线程）
-- [ ] **精简 GUI 框架与页面**
-  - [ ] 主窗口布局：顶部连接状态、左侧导航栏、中央功能区、右侧模拟器实时预览、底部实时日志面板
-  - [ ] **模拟器连接页面**：自动扫描/手动 `IP:Port`/ADB 路径配置、连接/断开、分辨率显示、手动刷新截图、点击/滑动测试、Mock 模式切换
-  - [ ] **运行日志页面**：Python `logging` 实时接入 UI、日志等级过滤、清空与导出
-  - [ ] **全局设置页面**：主题（深/浅色）、日志等级、截图间隔、参考分辨率、配置导入/导出与恢复默认
 
 ### Milestone 2：视觉识别与素材采集工具（对应 Phase 3）
 > 目标：在已获取真机画面的基础上，直接通过 GUI 完成游戏素材裁剪、标定与识别验证。

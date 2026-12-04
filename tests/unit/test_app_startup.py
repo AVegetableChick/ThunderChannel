@@ -1,7 +1,8 @@
-"""Headless startup and MainWindow lifecycle tests."""
+"""Headless startup, navigation, Mock preview, and settings persistence tests."""
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import pytest
@@ -9,10 +10,22 @@ import pytest
 from thunderchannel.app import bootstrap, create_application, main
 from thunderchannel.core.logger import shutdown_logging
 from thunderchannel.core.paths import ENV_DATA_DIR
+from thunderchannel.services.device_service import DeviceService
+from thunderchannel.services.log_service import QtLogBridge
 from thunderchannel.ui.main_window import MainWindow
 
 
-def test_bootstrap_and_main_window_offscreen(
+def _pump_until(app, predicate, timeout_s: float = 3.0) -> bool:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        app.processEvents()
+        if predicate():
+            return True
+        time.sleep(0.02)
+    return predicate()
+
+
+def test_main_window_navigation_mock_preview_and_settings(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -20,30 +33,61 @@ def test_bootstrap_and_main_window_offscreen(
     monkeypatch.setenv(ENV_DATA_DIR, str(tmp_path / "appdata"))
 
     app = create_application(["thunderchannel-test"])
+    config_manager, log_dir = bootstrap()
+    log_bridge = QtLogBridge()
+    log_bridge.attach()
+    device_service = DeviceService()
+
     try:
-        config_manager, log_dir = bootstrap()
-        window = MainWindow(config_manager=config_manager, log_dir=log_dir)
-        window.resize(1024, 680)
+        window = MainWindow(
+            config_manager=config_manager,
+            device_service=device_service,
+            log_bridge=log_bridge,
+            log_dir=log_dir,
+        )
+        window.resize(1100, 700)
         window.show()
         app.processEvents()
 
         assert "ThunderChannel" in window.windowTitle()
-        assert config_manager.config.app.theme == "dark"
+        assert window.pages_stack.count() == 3
 
-        # Toggle theme and verify persistence
-        window.theme_button.click()
+        # Connect MockDevice from DevicePage and verify PreviewPanel updates
+        window.device_page.connect_mock_btn.click()
+        assert _pump_until(
+            app,
+            lambda: device_service.is_connected and window.preview_panel.save_btn.isEnabled(),
+        )
+        assert "Mock 演示" in window.connection_badge.text()
+
+        # Switch to SettingsPage, change theme & interval, save, and verify persistence
+        window.nav_buttons[2].click()
         app.processEvents()
-        assert config_manager.config.app.theme == "light"
+        assert window.pages_stack.currentWidget() is window.settings_page
+
+        light_idx = window.settings_page.theme_combo.findData("light")
+        window.settings_page.theme_combo.setCurrentIndex(light_idx)
+        window.settings_page.interval_spin.setValue(0.6)
+        window.settings_page.save_and_apply()
+        app.processEvents()
+
+        # Switch to LogPage and verify logs were forwarded by QtLogBridge
+        window.nav_buttons[1].click()
+        app.processEvents()
+        assert "全局设置已更新" in window.log_page.text_edit.toPlainText()
 
         window.close()
         app.processEvents()
     finally:
+        device_service.shutdown()
+        log_bridge.detach()
         shutdown_logging()
 
     reloaded = config_manager.__class__(config_path=config_manager.config_path).load()
     assert reloaded.app.theme == "light"
-    assert reloaded.app.window_width == 1024
-    assert reloaded.app.window_height == 680
+    assert reloaded.device.screenshot_interval == pytest.approx(0.6)
+    assert reloaded.app.window_width == 1100
+    assert reloaded.app.window_height == 700
 
 
 def test_main_smoke_test_exits_cleanly(

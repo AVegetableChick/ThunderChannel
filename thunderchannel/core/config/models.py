@@ -21,6 +21,7 @@ class AppSettings(_BaseSection):
 class DeviceSettings(_BaseSection):
     adb_path: str = "adb"
     serial: str | None = None
+    manual_endpoint: str = ""
     screenshot_interval: float = Field(default=1.0, gt=0.05, le=60.0)
     reference_resolution: tuple[int, int] = (720, 1280)
 
