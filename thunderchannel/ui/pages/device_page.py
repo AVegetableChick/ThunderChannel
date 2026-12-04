@@ -314,7 +314,7 @@ class DevicePage(QWidget):
             extra = f" ({info.model})" if info.model else ""
             label = f"{info.serial} [{info.status}]{extra}"
             self.device_combo.addItem(label, info.serial)
-            if saved_serial and info.serial == saved_serial:
+            if saved_serial and info.serial == saved_serial and info.status == "device":
                 target_index = idx
         self.device_combo.setCurrentIndex(target_index)
         self.feedback_label.setText(f"扫描完成，发现 {len(devices)} 个设备")

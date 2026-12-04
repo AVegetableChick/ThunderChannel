@@ -1,0 +1,8 @@
+# ThunderChannel 内置模板注册表
+# 说明：
+# - 未获取《雷霆战机》真实游戏截图前，此处不预置任何虚构按钮模板或坐标。
+# - 用户通过 GUI「素材管理」页面裁剪保存的模板会自动写入
+#   %LOCALAPPDATA%/ThunderChannel/templates/templates.yaml。
+
+version: 1
+templates: []

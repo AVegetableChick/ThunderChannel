@@ -1,5 +1,42 @@
 # Changelog
 
+## [Unreleased] - Milestone 3
+
+### Added
+- 实现自动化状态机核心引擎（`thunderchannel/core/engine/`）：
+  - `context.py`：统一任务生命周期状态 `TaskStatus`、线程安全暂停/停止同步机制 `ExecutionContext`，以及自动异常现场留存（保存截图 `screenshot.png` 与 `context.json` 至 `%LOCALAPPDATA%/ThunderChannel/error_captures/` 并限制保留数量）。
+  - `actions.py`：`AutomationActions` 通用安全动作封装（截图复用广播、页面识别、模板查找/等待/点击、滑动、返回键、可中断睡眠），原生支持 **Dry Run 空跑演练** 模式与停止后零残留触控保护。
+  - `state_machine.py`：支持单状态超时保护的确定性有限状态机 `StateMachine`。
+- 实现《雷霆战机》指定副本持续挂机模块（`thunderchannel/tasks/`）：
+  - `base_task.py`：统一任务基类 `BaseTask` 与结果结构 `TaskResult`。
+  - `dungeon/strategies.py`：实现 `IdleStrategy`（原地挂机）、`PatrolStrategy`（左右往复移动，自动避开左下角炸弹图标区域）与 `CustomStrategy` 扩展接口。
+  - `dungeon/task.py`：实现完整 `DungeonTask` 有限状态机，支持主界面/选关星图/准备弹窗/战斗中多起点接管、**星图双向重叠滑动寻关与画面静止撞底掉头检测**、`common.stamina_purchase` 体力不足安全停机、阵亡复活弹窗自动点击右上角关闭防扣钻石、单局严格单次胜负统计、连败上限/次数上限/时长上限/单局超时/未知界面超时多重安全停机。
+- 实现后台任务调度服务（`thunderchannel/services/task_service.py`）并与 `DeviceService` 协同：任务执行期间自动挂起预览定时器并将每次任务截图实时推送至右侧预览面板，设备断线时自动触发安全停机。
+- 新增 GUI 页面与全局任务控制栏（`thunderchannel/ui/`）：
+  - **运行总览页面**（`pages/dashboard_page.py`）：实时展示设备、任务状态、识别到的游戏页面、累计时长、胜负场次与胜率、异常现场入口（未启用 OCR 的体力项如实显示为「未知」）。
+  - **副本挂机页面**（`pages/dungeon_page.py`）：可视化配置目标关卡模板下拉选择、星图寻关方向与步数、运行模式、挑战次数/时长/连败/超时阈值、战斗策略与 Dry Run 开关。
+  - **主窗口底部全局控制栏**（`main_window.py`）：支持全局一键「开始挂机」、「暂停/继续」与「紧急停止」。
+- 更新 `configs/screens.yaml` 接入 `common.stamina_purchase` 体力购买弹窗最高优先级识别规则。
+- 新增端到端状态机集成测试 `tests/integration/test_dungeon_task_flow.py`，覆盖星图滑动寻关、多局胜利防重复统计、体力不足停机、阵亡叉掉复活与连败停机、未知界面超时现场留存及 Dry Run / 手动停止。
+
+## [Unreleased] - Milestone 2
+
+### Added
+- 实现计算机视觉识别核心（`thunderchannel/core/vision/`）：
+  - `image_io.py`：基于 `np.fromfile` / `cv2.imdecode` 与原子写入的图像读写辅助函数，完整支持 Windows 中文路径。
+  - `resolution.py`：归一化 ROI 像素转换、跨分辨率等比缩放、屏幕方向与宽高比兼容性检测、纯黑边（Letterbox）有效视口识别；在方向或宽高比不兼容时拒绝输出点击坐标（`UnreliableResolutionError` / `tap_point=None`）。
+  - `matcher.py`：线程安全的 `TemplateMatcher`，支持 `TM_CCOEFF_NORMED` / `TM_CCORR_NORMED` / `TM_SQDIFF_NORMED`、灰度匹配、多尺度搜索、跨分辨率模板缩放与 LRU 缓存。
+  - `template_registry.py`：`TemplateRegistry` 支持内置只读模板与 `%LOCALAPPDATA%/ThunderChannel/templates/` 用户模板分层合并、增删改查以及 `.zip` 素材包导入导出（含路径越界校验）。
+  - `screen_detector.py`：支持优先级排序、`all_of` / `any_of` / `none_of` 多模板组合、单帧结果缓存的通用 `ScreenDetector`，以及连续帧防抖确认器 `ConsecutiveScreenTracker`。
+- 新增游戏页面状态定义与配置（`thunderchannel/game/screens.py`、`configs/screens.yaml`、`configs/templates.yaml`）：新增 `REVIVE_PROMPT`（阵亡复活弹窗）状态，并基于实机标定的 9 个真实模板配置完整页面优先级识别规则（未采集模板自动安全跳过并回退 `UNKNOWN`）。
+- 实现 **素材管理** 图形工作台（`thunderchannel/ui/widgets/template_canvas.py`、`thunderchannel/ui/pages/template_page.py`）：
+  - 支持从已连接设备抓取画面、从右侧实时预览面板一键「送至裁剪」或加载本地图片。
+  - 支持在画布上鼠标拖拽框选模板裁剪区域或 ROI 搜索区域，编辑模板元数据并保存/删除模板，导入/导出 `.zip` 素材包。
+  - 支持单模板即时匹配测试与整页识别测试，可视化绘制 ROI 虚线框、匹配框、置信度标签与推荐点击准星。
+- 增强 `MockDevice` 诊断画面：绘制明确标记 `MOCK` 的等比缩放静态测试按钮，便于在无真机环境下验证完整裁剪与跨分辨率匹配流程。
+- 优化 `ADBClient` 设备扫描发现（`auto_connect_local`）：点击「扫描设备」时自动读取本地 MuMu Player 12 / BlueStacks 实例端口配置并探测本机活跃模拟器 TCP 端口自动执行 `adb connect`，解决先启动程序/ADB 后启动 MuMu 12 时 `adb devices` 不自动显示 `127.0.0.1:16384` 等端口的问题。
+- 新增素材采集规范文档 `docs/TEMPLATE_GUIDE.md` 以及单元测试 `test_vision_resolution.py`、`test_vision_matcher.py`、`test_registry_and_screen_detector.py`、`test_template_page.py`。
+
 ## [Unreleased] - Milestone 1
 
 ### Added

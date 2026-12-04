@@ -13,6 +13,10 @@ QFrame#headerBar {
     background-color: #19202d;
     border-bottom: 1px solid #283246;
 }
+QFrame#controlBar {
+    background-color: #171e2b;
+    border-top: 1px solid #283246;
+}
 QFrame#navSidebar {
     background-color: #161c27;
     border-right: 1px solid #283246;
@@ -55,11 +59,45 @@ QLabel#statusBadge[state="mock"] {
     color: #7dd3fc;
     border: 1px solid #2e5685;
 }
-QLabel#previewCanvas {
+QLabel#statusBadge[state="running"] {
+    background-color: #143628;
+    color: #6ee7b7;
+    border: 1px solid #236549;
+}
+QLabel#statusBadge[state="paused"] {
+    background-color: #3b2f13;
+    color: #fcd34d;
+    border: 1px solid #785c1a;
+}
+QLabel#statusBadge[state="failed"] {
+    background-color: #3f1a1e;
+    color: #fca5a5;
+    border: 1px solid #7f1d1d;
+}
+QLabel#previewCanvas, QWidget#templateCanvas {
     background-color: #0d1017;
     border: 1px solid #263042;
     border-radius: 6px;
     color: #7d8aa1;
+}
+QTableWidget {
+    background-color: #10151e;
+    alternate-background-color: #141b26;
+    color: #e6ebf2;
+    border: 1px solid #2d384d;
+    border-radius: 5px;
+    gridline-color: #222c3d;
+    selection-background-color: #213757;
+    selection-color: #f4f7fb;
+}
+QHeaderView::section {
+    background-color: #192130;
+    color: #9fb0c9;
+    border: none;
+    border-bottom: 1px solid #2d384d;
+    border-right: 1px solid #222c3d;
+    padding: 5px 8px;
+    font-weight: 600;
 }
 QPushButton {
     background-color: #243044;
@@ -161,6 +199,10 @@ QFrame#headerBar {
     background-color: #ffffff;
     border-bottom: 1px solid #dbe2ec;
 }
+QFrame#controlBar {
+    background-color: #ffffff;
+    border-top: 1px solid #dbe2ec;
+}
 QFrame#navSidebar {
     background-color: #f8fafc;
     border-right: 1px solid #dbe2ec;
@@ -203,11 +245,45 @@ QLabel#statusBadge[state="mock"] {
     color: #1e40af;
     border: 1px solid #93c5fd;
 }
-QLabel#previewCanvas {
+QLabel#statusBadge[state="running"] {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+QLabel#statusBadge[state="paused"] {
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+}
+QLabel#statusBadge[state="failed"] {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+QLabel#previewCanvas, QWidget#templateCanvas {
     background-color: #eef2f7;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     color: #64748b;
+}
+QTableWidget {
+    background-color: #ffffff;
+    alternate-background-color: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    gridline-color: #e2e8f0;
+    selection-background-color: #dbeafe;
+    selection-color: #1e3a8a;
+}
+QHeaderView::section {
+    background-color: #f1f5f9;
+    color: #334155;
+    border: none;
+    border-bottom: 1px solid #cbd5e1;
+    border-right: 1px solid #e2e8f0;
+    padding: 5px 8px;
+    font-weight: 600;
 }
 QPushButton {
     background-color: #eef2f7;

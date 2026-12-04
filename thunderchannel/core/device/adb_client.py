@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -26,6 +29,97 @@ _RESOLUTION_OVERRIDE_RE = re.compile(r"Override size:\s*(\d+)x(\d+)")
 _RESOLUTION_PHYSICAL_RE = re.compile(r"Physical size:\s*(\d+)x(\d+)")
 _ENDPOINT_RE = re.compile(r"^[A-Za-z0-9._-]+:\d{1,5}$")
 _KEYCODE_RE = re.compile(r"^[A-Za-z0-9_]+$")
+_EMULATOR_SERIAL_RE = re.compile(r"^emulator-(\d+)$")
+_BLUESTACKS_PORT_RE = re.compile(r'bst\.instance\.[^.]+\.status\.adb_port="(\d+)"')
+
+_COMMON_LOCAL_ADB_PORTS: tuple[int, ...] = (
+    16384,  # MuMu Player 12 instance 0
+    16416,  # MuMu Player 12 instance 1
+    16448,  # MuMu Player 12 instance 2
+    16480,  # MuMu Player 12 instance 3
+    7555,   # MuMu 6 / Netease legacy
+    5555,   # BlueStacks / LDPlayer / general instance 0
+    5557,   # LDPlayer / general instance 1
+    5565,   # BlueStacks instance 1
+    62001,  # Nox instance 0
+    62025,  # Nox instance 1
+)
+
+
+def discover_emulator_config_ports(adb_executable: str | Path | None = None) -> list[int]:
+    """Read configured ADB host ports from local MuMu 12 / BlueStacks config files."""
+    ports: list[int] = []
+    seen: set[int] = set()
+
+    def _add_port(raw: object) -> None:
+        try:
+            port = int(str(raw).strip())
+        except (TypeError, ValueError):
+            return
+        if 1024 <= port <= 65535 and port not in seen:
+            seen.add(port)
+            ports.append(port)
+
+    # 1. Inspect MuMu Player 12 vms/*/configs/vm_config.json relative to adb.exe
+    if adb_executable:
+        try:
+            adb_path = Path(adb_executable).resolve()
+            # MuMu 12 places adb.exe in <root>/shell/adb.exe or <root>/nx_main/adb.exe
+            for parent in (adb_path.parent, adb_path.parent.parent):
+                vms_dir = parent / "vms"
+                if not vms_dir.is_dir():
+                    continue
+                for cfg_file in sorted(vms_dir.glob("*/configs/vm_config.json")):
+                    try:
+                        data = json.loads(cfg_file.read_text(encoding="utf-8"))
+                        host_port = (
+                            data.get("vm", {})
+                            .get("nat", {})
+                            .get("port_forward", {})
+                            .get("adb", {})
+                            .get("host_port")
+                        )
+                        _add_port(host_port)
+                    except (OSError, ValueError, AttributeError):
+                        continue
+        except OSError:
+            pass
+
+    # 2. Inspect BlueStacks bluestacks.conf if present on Windows
+    if sys.platform == "win32":
+        prog_data = os.environ.get("PROGRAMDATA", r"C:\ProgramData")
+        bs_conf = Path(prog_data) / "BlueStacks_nxt" / "bluestacks.conf"
+        if bs_conf.is_file():
+            try:
+                content = bs_conf.read_text(encoding="utf-8", errors="ignore")
+                for match in _BLUESTACKS_PORT_RE.finditer(content):
+                    _add_port(match.group(1))
+            except OSError:
+                pass
+
+    return ports
+
+
+def probe_open_localhost_ports(
+    candidate_ports: list[int],
+    timeout: float = 0.12,
+) -> list[int]:
+    """Return the subset of ``candidate_ports`` accepting TCP connections on 127.0.0.1."""
+    if not candidate_ports:
+        return []
+
+    def _is_open(port: int) -> bool:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.settimeout(timeout)
+                return sock.connect_ex(("127.0.0.1", port)) == 0
+        except OSError:
+            return False
+
+    workers = min(8, len(candidate_ports))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        flags = list(pool.map(_is_open, candidate_ports))
+    return [port for port, ok in zip(candidate_ports, flags) if ok]
 
 
 def _subprocess_kwargs() -> dict[str, object]:
@@ -181,8 +275,14 @@ class ADBClient(DeviceClient):
         cls,
         adb_path: str = "adb",
         timeout: float = 10.0,
+        auto_connect_local: bool = False,
     ) -> list[DeviceInfo]:
-        """List devices visible to the resolved ADB server."""
+        """List devices visible to the resolved ADB server.
+
+        When ``auto_connect_local`` is True, also probes active local emulator TCP
+        ports (MuMu 12 / LDPlayer / Nox / BlueStacks) and attaches them via ``adb connect``
+        so emulators that do not register ``emulator-5554`` automatically are discovered.
+        """
         resolved = resolve_adb_path(adb_path)
         if not resolved:
             raise DeviceConnectionError(f"未找到可用的 ADB 可执行文件（当前配置: {adb_path!r}）")
@@ -190,7 +290,52 @@ class ADBClient(DeviceClient):
         if result.returncode != 0:
             err = (result.stderr or result.stdout or "").strip()
             raise DeviceError(f"adb devices 执行失败: {err or result.returncode}")
-        return parse_adb_devices(result.stdout)
+        devices = parse_adb_devices(result.stdout)
+
+        if not auto_connect_local:
+            return devices
+
+        # Determine which local ports are already online in `adb devices`
+        online_ports: set[int] = set()
+        for dev in devices:
+            if dev.status != "device":
+                continue
+            if dev.serial.startswith("127.0.0.1:") or dev.serial.startswith("localhost:"):
+                try:
+                    online_ports.add(int(dev.serial.rsplit(":", 1)[1]))
+                except ValueError:
+                    pass
+            emu_match = _EMULATOR_SERIAL_RE.match(dev.serial)
+            if emu_match:
+                # emulator-5554 corresponds to ADB TCP port 5555
+                online_ports.add(int(emu_match.group(1)) + 1)
+
+        candidate_ports: list[int] = []
+        for p in (*discover_emulator_config_ports(resolved), *_COMMON_LOCAL_ADB_PORTS):
+            if p not in online_ports and p not in candidate_ports:
+                candidate_ports.append(p)
+
+        open_ports = probe_open_localhost_ports(candidate_ports)
+        connected_any = False
+        for port in open_ports:
+            endpoint = f"127.0.0.1:{port}"
+            try:
+                conn_res = cls._exec([resolved, "connect", endpoint], timeout=3.0, text=True)
+                out = (conn_res.stdout or conn_res.stderr or "").strip()
+                if conn_res.returncode == 0 and "connected to" in out.lower():
+                    _logger.info("自动探测并连接本地模拟器端口: %s (%s)", endpoint, out)
+                    connected_any = True
+            except DeviceError:
+                continue
+
+        if connected_any:
+            refreshed = cls._exec([resolved, "devices", "-l"], timeout=timeout, text=True)
+            if refreshed.returncode == 0:
+                devices = parse_adb_devices(refreshed.stdout)
+
+        # Sort online ('device') entries ahead of offline/unauthorized ones
+        devices.sort(key=lambda d: (0 if d.status == "device" else 1, d.serial))
+        return devices
 
     @classmethod
     def connect_endpoint(

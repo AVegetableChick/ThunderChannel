@@ -120,6 +120,7 @@ class PreviewPanel(QFrame):
     refresh_requested = Signal()
     auto_refresh_toggled = Signal(bool)
     preview_tap_requested = Signal(int, int)
+    send_to_crop_requested = Signal(object)
 
     def __init__(self, parent: QFrame | None = None) -> None:
         super().__init__(parent)
@@ -161,6 +162,11 @@ class PreviewPanel(QFrame):
         self.save_btn.setEnabled(False)
         self.save_btn.clicked.connect(self._save_current_screenshot)
         toolbar.addWidget(self.save_btn)
+
+        self.crop_btn = QPushButton("送至裁剪")
+        self.crop_btn.setEnabled(False)
+        self.crop_btn.clicked.connect(self._send_to_crop)
+        toolbar.addWidget(self.crop_btn)
         toolbar.addStretch()
         layout.addLayout(toolbar)
 
@@ -191,6 +197,7 @@ class PreviewPanel(QFrame):
             self.auto_checkbox.setChecked(False)
             self.click_through_checkbox.setChecked(False)
             self.save_btn.setEnabled(False)
+            self.crop_btn.setEnabled(False)
             self._last_frame = None
             self.canvas.clear_frame()
             self.meta_label.setText("未连接")
@@ -202,8 +209,13 @@ class PreviewPanel(QFrame):
         self._last_frame = frame
         self.canvas.set_frame(frame)
         self.save_btn.setEnabled(True)
+        self.crop_btn.setEnabled(True)
         h, w = frame.shape[:2]
         self.meta_label.setText(f"{source_label} · {w}×{h} · {latency_ms:.0f} ms")
+
+    def _send_to_crop(self) -> None:
+        if self._last_frame is not None:
+            self.send_to_crop_requested.emit(self._last_frame.copy())
 
     def _on_canvas_hovered(self, x: int, y: int) -> None:
         self.coord_label.setText(f"设备坐标: ({x}, {y})")

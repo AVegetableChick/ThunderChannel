@@ -38,6 +38,11 @@ class _DeviceWorker(QObject):
         self._lock = threading.RLock()
         self._closing = False
 
+    def get_client_and_lock(self) -> tuple[DeviceClient | None, threading.RLock]:
+        """Thread-safe accessor allowing TaskService to share the active client serially."""
+        with self._lock:
+            return self._client, self._lock
+
     def _safe_disconnect_current(self) -> None:
         with self._lock:
             if self._client is not None:
@@ -56,7 +61,7 @@ class _DeviceWorker(QObject):
     @Slot(str)
     def scan_devices(self, adb_path: str) -> None:
         try:
-            devices = ADBClient.list_devices(adb_path=adb_path)
+            devices = ADBClient.list_devices(adb_path=adb_path, auto_connect_local=True)
             self.devices_scanned.emit(devices)
             _logger.info("ADB 设备扫描完成，共发现 %d 个设备", len(devices))
         except DeviceError as exc:
@@ -201,6 +206,7 @@ class DeviceService(QObject):
         self._resolution: tuple[int, int] | None = None
         self._screenshot_inflight = False
         self._last_frame: np.ndarray | None = None
+        self._paused_preview_interval_ms: int | None = None
         self._shutdown_done = False
 
         self._thread = QThread(self)
@@ -293,8 +299,44 @@ class DeviceService(QObject):
         self._preview_timer.stop()
 
     def set_preview_interval(self, interval_seconds: float) -> None:
+        ms = max(100, int(interval_seconds * 1000))
         if self._preview_timer.isActive():
-            self._preview_timer.start(max(100, int(interval_seconds * 1000)))
+            self._preview_timer.start(ms)
+        if self._paused_preview_interval_ms is not None:
+            self._paused_preview_interval_ms = ms
+
+    def acquire_client_for_task(self) -> tuple[DeviceClient, threading.RLock] | None:
+        """Return ``(client, lock)`` if a device is connected, else ``None``."""
+        client, lock = self._worker.get_client_and_lock()
+        if client is None or not self._connected:
+            return None
+        return client, lock
+
+    def suspend_preview_for_task(self) -> None:
+        """Temporarily pause timer-based preview polling while a task feeds frames."""
+        if self._preview_timer.isActive():
+            self._paused_preview_interval_ms = self._preview_timer.interval()
+            self._preview_timer.stop()
+        else:
+            self._paused_preview_interval_ms = None
+
+    def resume_preview_after_task(self) -> None:
+        """Restore timer-based preview polling if it was active before the task."""
+        if self._paused_preview_interval_ms is not None and self._connected:
+            self._preview_timer.start(self._paused_preview_interval_ms)
+        self._paused_preview_interval_ms = None
+
+    @Slot(object, float, str)
+    def publish_external_frame(
+        self,
+        frame: object,
+        latency_ms: float,
+        source_label: str,
+    ) -> None:
+        """Broadcast a screenshot captured by TaskService to PreviewPanel without re-polling."""
+        if isinstance(frame, np.ndarray):
+            self._last_frame = frame
+        self.screenshot_ready.emit(frame, latency_ms, source_label)
 
     def test_tap(self, x: int, y: int) -> None:
         self._req_tap.emit(int(x), int(y))

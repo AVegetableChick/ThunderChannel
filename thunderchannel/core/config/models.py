@@ -43,13 +43,30 @@ class DungeonSettings(_BaseSection):
     enabled: bool = True
     mode: Literal["until_stamina_empty", "fixed_runs"] = "until_stamina_empty"
     entry_mode: Literal["manual", "auto"] = "manual"
+    target_stage_template: str = "dungeon.stage_53"
+    select_anchor_template: str = "dungeon.select_anchor"
+    scroll_direction: Literal["down_first", "up_first"] = "down_first"
+    max_scroll_steps: int = Field(default=15, ge=0, le=60)
     strategy: Literal["idle", "patrol", "custom"] = "idle"
+    patrol_interval: float = Field(default=1.5, ge=0.3, le=15.0)
+    patrol_swipe_duration_ms: int = Field(default=350, ge=80, le=2000)
+    patrol_range: tuple[float, float] = (0.22, 0.78)
     max_runs: int | None = Field(default=None, ge=1)
     max_runtime: int | None = Field(default=None, ge=1)
     max_consecutive_failures: int = Field(default=3, ge=1, le=50)
     battle_timeout: int = Field(default=300, ge=10, le=3600)
+    unknown_screen_timeout: int = Field(default=25, ge=5, le=300)
+    dry_run: bool = False
     auto_buy_stamina: bool = False
     auto_revive: bool = False
+
+    @field_validator("patrol_range")
+    @classmethod
+    def _validate_patrol_range(cls, value: tuple[float, float]) -> tuple[float, float]:
+        left, right = float(value[0]), float(value[1])
+        if not (0.05 <= left < right <= 0.95):
+            raise ValueError("patrol_range must satisfy 0.05 <= left < right <= 0.95")
+        return (round(left, 3), round(right, 3))
 
 
 class RewardsSettings(_BaseSection):

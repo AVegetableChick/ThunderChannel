@@ -18,6 +18,7 @@ from thunderchannel.core.device import (
     parse_wm_size,
     resolve_adb_path,
 )
+from thunderchannel.core.device.adb_client import discover_emulator_config_ports
 
 
 def _encode_dummy_png(width: int = 120, height: int = 200) -> bytes:
@@ -160,3 +161,57 @@ def test_adb_client_rejects_negative_coords_and_invalid_keyevent(tmp_path: Path)
         client.swipe(0, 0, -5, 10)
     with pytest.raises(ValueError):
         client.keyevent("4; rm -rf /")
+
+
+def test_discover_mumu_vm_config_and_auto_connect_scan(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mumu_root = tmp_path / "MuMu Player 12"
+    fake_adb = mumu_root / "shell" / "adb.exe"
+    fake_adb.parent.mkdir(parents=True)
+    fake_adb.write_text("", encoding="utf-8")
+
+    vm_cfg = mumu_root / "vms" / "MuMuPlayer-12.0-0" / "configs" / "vm_config.json"
+    vm_cfg.parent.mkdir(parents=True)
+    vm_cfg.write_text(
+        '{"vm": {"nat": {"port_forward": {"adb": {"host_port": "16416"}}}}}',
+        encoding="utf-8",
+    )
+
+    ports = discover_emulator_config_ports(fake_adb)
+    assert 16416 in ports
+
+    monkeypatch.setattr(
+        "thunderchannel.core.device.adb_client.probe_open_localhost_ports",
+        lambda candidates, timeout=0.12: [p for p in candidates if p == 16416],
+    )
+
+    connected_endpoints: list[str] = []
+
+    def fake_run(args, capture_output, text, timeout, check, **kwargs):
+        sub = args[1:]
+        if sub == ["devices", "-l"]:
+            if "127.0.0.1:16416" in connected_endpoints:
+                out = (
+                    "List of devices attached\n"
+                    "emulator-5554\toffline\n"
+                    "127.0.0.1:16416\tdevice model:MuMu12\n"
+                )
+            else:
+                out = "List of devices attached\n\n"
+            return subprocess.CompletedProcess(args, 0, stdout=out, stderr="")
+        if sub == ["connect", "127.0.0.1:16416"]:
+            connected_endpoints.append("127.0.0.1:16416")
+            return subprocess.CompletedProcess(
+                args, 0, stdout="connected to 127.0.0.1:16416\n", stderr=""
+            )
+        raise AssertionError(f"Unexpected command: {args}")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    devices = ADBClient.list_devices(adb_path=str(fake_adb), auto_connect_local=True)
+    assert len(devices) == 2
+    # Online 'device' sorted ahead of 'offline'
+    assert devices[0].serial == "127.0.0.1:16416"
+    assert devices[0].status == "device"

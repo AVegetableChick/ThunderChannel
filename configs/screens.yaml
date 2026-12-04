@@ -1,0 +1,82 @@
+# ThunderChannel 游戏页面状态与识别规则配置
+# 说明：
+# - 页面按 priority 从高到低匹配（阻塞弹窗 > 失败/胜利结算 > 准备弹窗 > 选关星图 > 战斗/主界面）。
+# - 规则引用用户在 %LOCALAPPDATA%/ThunderChannel/templates/ 中标定的真实模板 ID；
+#   当某模板尚未采集时，对应规则会自动跳过并安全回退到 UNKNOWN。
+
+version: 1
+
+screens:
+  NETWORK_ERROR: 网络异常弹窗
+  CONFIRM_DIALOG: 确认弹窗
+  STAMINA_INSUFFICIENT: 体力不足弹窗
+  REVIVE_PROMPT: 阵亡复活弹窗
+  AD_PLAYING: 广告播放界面
+  AD_FINISHED: 广告结束界面
+  BATTLE_FAILED: 战斗失败结算
+  BATTLE_SETTLEMENT: 战斗胜利结算
+  BATTLE_SUCCESS: 战斗胜利
+  BATTLE_RUNNING: 战斗进行中
+  DUNGEON_READY: 副本准备界面
+  DUNGEON_SELECT: 副本选择界面
+  REWARD_PAGE: 奖励页面
+  HOME: 游戏主界面
+  UNKNOWN: 未知界面
+
+rules:
+  - screen_id: STAMINA_INSUFFICIENT
+    name: 体力不足弹窗
+    priority: 100
+    any_of:
+      - common.stamina_purchase
+      - common.stamina_empty
+
+  - screen_id: REVIVE_PROMPT
+    name: 阵亡复活弹窗
+    priority: 95
+    all_of:
+      - dungeon.revive_anchor
+      - dungeon.revive_close
+
+  - screen_id: BATTLE_FAILED
+    name: 战斗失败结算
+    priority: 85
+    all_of:
+      - dungeon.defeat_anchor
+      - dungeon.next_battle
+
+  - screen_id: BATTLE_SETTLEMENT
+    name: 战斗胜利结算
+    priority: 75
+    all_of:
+      - dungeon.next_battle
+    none_of:
+      - dungeon.defeat_anchor
+
+  - screen_id: DUNGEON_READY
+    name: 副本准备界面
+    priority: 65
+    all_of:
+      - dungeon.start_button
+
+  - screen_id: DUNGEON_SELECT
+    name: 副本选择界面
+    priority: 50
+    all_of:
+      - dungeon.select_anchor
+    none_of:
+      - dungeon.start_button
+
+  - screen_id: BATTLE_RUNNING
+    name: 战斗进行中
+    priority: 40
+    all_of:
+      - dungeon.in_battle_anchor
+    none_of:
+      - dungeon.revive_anchor
+
+  - screen_id: HOME
+    name: 游戏主界面
+    priority: 30
+    all_of:
+      - common.campaigns

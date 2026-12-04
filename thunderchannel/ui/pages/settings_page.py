@@ -221,6 +221,7 @@ class SettingsPage(QWidget):
         self.theme_changed.emit(new_theme)
         self.log_level_changed.emit(new_level)
         self.preview_interval_changed.emit(new_interval)
+        self.config_reloaded.emit()
         self.status_label.setText("设置已保存并生效")
         _logger.info("全局设置已更新（主题=%s, 日志级别=%s, 刷新间隔=%.1fs）", new_theme, new_level, new_interval)
 

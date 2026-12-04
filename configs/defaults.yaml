@@ -21,11 +21,20 @@ dungeon:
   enabled: true
   mode: until_stamina_empty
   entry_mode: manual
+  target_stage_template: dungeon.stage_53
+  select_anchor_template: dungeon.select_anchor
+  scroll_direction: down_first
+  max_scroll_steps: 15
   strategy: idle
+  patrol_interval: 1.5
+  patrol_swipe_duration_ms: 350
+  patrol_range: [0.22, 0.78]
   max_runs: null
   max_runtime: null
   max_consecutive_failures: 3
   battle_timeout: 300
+  unknown_screen_timeout: 25
+  dry_run: false
   auto_buy_stamina: false
   auto_revive: false
 

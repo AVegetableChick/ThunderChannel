@@ -23,6 +23,21 @@ def get_default_config_path() -> Path:
     return get_bundle_root() / "configs" / "defaults.yaml"
 
 
+def get_bundled_templates_config_path() -> Path:
+    """Return path to the bundled template registry YAML."""
+    return get_bundle_root() / "configs" / "templates.yaml"
+
+
+def get_bundled_templates_dir() -> Path:
+    """Return path to the bundled read-only template images directory."""
+    return get_bundle_root() / "assets" / "templates"
+
+
+def get_bundled_screens_config_path() -> Path:
+    """Return path to the bundled screen detection rules YAML."""
+    return get_bundle_root() / "configs" / "screens.yaml"
+
+
 def get_user_data_dir() -> Path:
     """Return the writable per-user application data directory.
 

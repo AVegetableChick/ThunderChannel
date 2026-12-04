@@ -15,6 +15,7 @@ from thunderchannel.core.logger import get_logger, setup_logging, shutdown_loggi
 from thunderchannel.core.paths import ensure_user_directories, get_config_file_path, get_logs_dir
 from thunderchannel.services.device_service import DeviceService
 from thunderchannel.services.log_service import QtLogBridge
+from thunderchannel.services.task_service import TaskService
 from thunderchannel.ui.main_window import MainWindow
 
 
@@ -72,10 +73,12 @@ def main(argv: list[str] | None = None) -> int:
     log_bridge = QtLogBridge()
     log_bridge.attach()
     device_service = DeviceService()
+    task_service = TaskService(device_service)
 
     window = MainWindow(
         config_manager=config_manager,
         device_service=device_service,
+        task_service=task_service,
         log_bridge=log_bridge,
         log_dir=log_dir,
     )
@@ -85,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         QTimer.singleShot(200, window.close)
 
     exit_code = app.exec()
+    task_service.shutdown()
     device_service.shutdown()
     log_bridge.detach()
     get_logger("app").info("%s 退出 (code=%d)", APP_NAME, exit_code)

@@ -161,6 +161,52 @@ class MockDevice(DeviceClient):
         cv2.rectangle(frame, (48, bar_y), (width - 48, bar_y + 18), (45, 60, 82), -1)
         cv2.circle(frame, (cursor_x, bar_y + 9), 12, (95, 210, 165), -1)
 
+        # Static deterministic mock controls (sprite-scaled like game UI atlas) for crop & match testing
+        sx = width / 720.0
+        sy = height / 1280.0
+
+        btn1_ref = np.zeros((90, 360, 3), dtype=np.uint8)
+        btn1_ref[:, :] = (32, 92, 168)
+        cv2.rectangle(btn1_ref, (2, 2), (357, 87), (110, 190, 255), 3)
+        cv2.putText(
+            btn1_ref,
+            "MOCK START BTN",
+            (48, 56),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.85,
+            (245, 250, 255),
+            2,
+            cv2.LINE_AA,
+        )
+        b1_x1, b1_y1 = int(round(180 * sx)), int(round(520 * sy))
+        b1_w, b1_h = max(1, int(round(360 * sx))), max(1, int(round(90 * sy)))
+        frame[b1_y1 : b1_y1 + b1_h, b1_x1 : b1_x1 + b1_w] = (
+            btn1_ref
+            if (b1_w, b1_h) == (360, 90)
+            else cv2.resize(btn1_ref, (b1_w, b1_h), interpolation=cv2.INTER_LINEAR)
+        )
+
+        btn2_ref = np.zeros((76, 300, 3), dtype=np.uint8)
+        btn2_ref[:, :] = (42, 108, 82)
+        cv2.rectangle(btn2_ref, (2, 2), (297, 73), (125, 225, 175), 3)
+        cv2.putText(
+            btn2_ref,
+            "MOCK REWARD",
+            (54, 48),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (240, 252, 245),
+            2,
+            cv2.LINE_AA,
+        )
+        b2_x1, b2_y1 = int(round(210 * sx)), int(round(680 * sy))
+        b2_w, b2_h = max(1, int(round(300 * sx))), max(1, int(round(76 * sy)))
+        frame[b2_y1 : b2_y1 + b2_h, b2_x1 : b2_x1 + b2_w] = (
+            btn2_ref
+            if (b2_w, b2_h) == (300, 76)
+            else cv2.resize(btn2_ref, (b2_w, b2_h), interpolation=cv2.INTER_LINEAR)
+        )
+
         # Draw recent tap/swipe markers for interactive feedback
         now = time.monotonic()
         recent = [ev for ev in self.events if now - ev.timestamp < 8.0]
